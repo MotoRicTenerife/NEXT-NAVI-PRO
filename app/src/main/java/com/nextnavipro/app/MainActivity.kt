@@ -437,6 +437,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                         pendingJarvisSpeech = null
                         speakJarvis(pending)
                     }
+                    // Retry a safety overspeed warning that may have become due before TTS initialized.
+                    updateSpeedLimitDisplay()
                 }
             } else {
                 voiceGuideReady = false
@@ -5790,20 +5792,31 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 val firstWarning = !speedingVoiceActive
                 val repeatDue = speedingVoiceActive && (lastSpeedingVoiceMs == 0L || nowElapsed - lastSpeedingVoiceMs >= 120_000L)
                 if (firstWarning || repeatDue) {
-                    speedingVoiceActive = true
-                    lastSpeedingVoiceMs = nowElapsed
-                    android.util.Log.i(
-                        "NEXT_NAVI_SPEECH",
-                        "overspeed_decision speed_kmh=$speedKmh limit_kmh=$limit first=$firstWarning at=$nowElapsed"
-                    )
-                    if (voiceGuideReady) {
+                    val speech = navigationSpeech
+                    if (!voiceGuideReady || speech == null) {
+                        // Do not consume the warning or start its 120-second cooldown before
+                        // the speech coordinator is actually available. The next GPS/display
+                        // update, and the TTS-ready callback, will retry it.
+                        android.util.Log.i(
+                            "NEXT_NAVI_SPEECH",
+                            "overspeed_deferred_tts_not_ready speed_kmh=$speedKmh limit_kmh=$limit at=$nowElapsed"
+                        )
+                    } else {
                         voiceGuide?.setSpeechRate(0.96f)
-                        navigationSpeech?.enqueue(
+                        speech.enqueue(
                             key = "speed-limit-overspeed",
                             text = if (firstWarning) "Attenzione. Limite di velocità $limit chilometri orari. Stai viaggiando a $speedKmh chilometri orari."
                                 else "Attenzione, sei ancora sopra il limite di $limit chilometri orari.",
                             priority = NavigationSpeechCoordinator.PRIORITY_OVERSPEED,
                             maxAgeMs = 20_000L
+                        )
+                        // Mark the episode only after the warning has been accepted by the
+                        // ready coordinator, so a not-yet-ready TTS cannot suppress it.
+                        speedingVoiceActive = true
+                        lastSpeedingVoiceMs = nowElapsed
+                        android.util.Log.i(
+                            "NEXT_NAVI_SPEECH",
+                            "overspeed_enqueued speed_kmh=$speedKmh limit_kmh=$limit first=$firstWarning at=$nowElapsed"
                         )
                     }
                 }
