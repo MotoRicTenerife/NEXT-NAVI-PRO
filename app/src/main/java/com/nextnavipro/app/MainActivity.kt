@@ -156,6 +156,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var lastHeadingSource = "NONE"
     private var lastRenderedHeadingDegrees: Float? = null
     private var lastHeadingUpdateElapsedMs = 0L
+    private val adaptiveHeadingFusion = AdaptiveHeadingFusion()
     private val headingRotationMatrix = FloatArray(9)
     private val displayRotationMatrix = FloatArray(9)
     private val headingOrientation = FloatArray(3)
@@ -6665,10 +6666,15 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val rendered = Location(location)
         val now = SystemClock.elapsedRealtime()
         val compassFresh = lastCompassEventElapsedMs > 0L && now - lastCompassEventElapsedMs <= 1_500L
-        val decision = DeviceHeadingFusion.select(
+        val gpsFixAgeMs = if (location.elapsedRealtimeNanos > 0L) {
+            ((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L).coerceAtLeast(0L)
+        } else null
+        val decision = adaptiveHeadingFusion.select(
+            nowElapsedMs = now,
             gpsBearingDegrees = location.takeIf { it.hasBearing() }?.bearing,
             speedMetersPerSecond = location.takeIf { it.hasSpeed() }?.speed,
             gpsBearingAccuracyDegrees = location.takeIf { it.hasBearingAccuracy() }?.bearingAccuracyDegrees,
+            gpsFixAgeMs = gpsFixAgeMs,
             compassBearingDegrees = compassTrueHeadingDegrees.takeIf { compassFresh },
             compassAccuracyLevel = compassAccuracyLevel
         )
