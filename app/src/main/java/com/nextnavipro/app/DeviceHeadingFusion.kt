@@ -68,7 +68,7 @@ internal class AdaptiveHeadingFusion {
         if (compassReliable) {
             // In the transition band, blend only when both references agree.
             // A large disagreement is treated as a sensor/mounting ambiguity.
-            if (gpsReliable && speed >= GPS_BLEND_MIN_SPEED_MPS &&
+            if (gpsReliable && speed >= GPS_BLEND_MIN_SPEED_MPS && speed < GPS_ENTER_SPEED_MPS &&
                 DeviceHeadingFusion.angularDistance(gps!!, compass!!) <= MAX_FUSION_DISAGREEMENT_DEGREES
             ) {
                 val gpsWeight = ((speed - GPS_BLEND_MIN_SPEED_MPS) /
@@ -81,7 +81,7 @@ internal class AdaptiveHeadingFusion {
 
         // If the compass is unavailable, expose a good GPS course rather than
         // inventing a heading. The caller retains its last rendered heading otherwise.
-        return if (gpsReliable && speed >= GPS_BLEND_MIN_SPEED_MPS) {
+        return if (gpsReliable && speed >= GPS_BLEND_MIN_SPEED_MPS && speed < GPS_ENTER_SPEED_MPS) {
             HeadingDecision(gps, "GPS_PENDING")
         } else {
             HeadingDecision(null, "NONE")
