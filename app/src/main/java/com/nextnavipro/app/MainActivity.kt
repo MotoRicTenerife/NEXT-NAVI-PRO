@@ -1266,8 +1266,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             style.addSource(GeoJsonSource(SOURCE_USER, """{"type":"FeatureCollection","features":[]}"""))
             style.addLayer(SymbolLayer("next-user-arrow", SOURCE_USER).withProperties(
                 PropertyFactory.iconImage("next-user-arrow-icon"),
-                // Keep the vehicle arrow compact; the 96 px source bitmap was oversized at nav zoom.
-                PropertyFactory.iconSize(0.45f),
+                // Larger fixed screen-space vehicle arrow for motorcycle readability; independent of map zoom.
+                PropertyFactory.iconSize(0.62f),
                 // The tip is 6 px below the bitmap top. Anchor at the top and compensate
                 // for those 6 source pixels so the GPS coordinate lands on the actual tip.
                 PropertyFactory.iconAnchor("top"),
@@ -6746,7 +6746,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             val bearing = if (reliableCourse) location.bearing.toDouble() else oldBearing
             val camera = CameraPosition.Builder()
                 .target(LatLng(location.latitude, location.longitude))
-                .zoom(if (routeResult == null) 16.0 else 16.5)
+                // A modest +0.3 zoom step brings the road closer without hiding too much context.
+                .zoom(if (routeResult == null) 16.3 else 16.8)
                 .bearing(bearing)
                 .build()
             map?.animateCamera(CameraUpdateFactory.newCameraPosition(camera), if (forceCenter) 350 else 450)
