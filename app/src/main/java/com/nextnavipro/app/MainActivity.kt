@@ -1266,8 +1266,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             style.addSource(GeoJsonSource(SOURCE_USER, """{"type":"FeatureCollection","features":[]}"""))
             style.addLayer(SymbolLayer("next-user-arrow", SOURCE_USER).withProperties(
                 PropertyFactory.iconImage("next-user-arrow-icon"),
-                // Larger fixed screen-space vehicle arrow for motorcycle readability; independent of map zoom.
-                PropertyFactory.iconSize(0.62f),
+                // High-visibility fixed screen-space vehicle arrow; independent of map zoom.
+                PropertyFactory.iconSize(0.85f),
                 // The tip is 6 px below the bitmap top. Anchor at the top and compensate
                 // for those 6 source pixels so the GPS coordinate lands on the actual tip.
                 PropertyFactory.iconAnchor("top"),
@@ -6438,20 +6438,37 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     }
 
     private fun createGpsArrowBitmap(): Bitmap {
-        // Native bitmap avoids missing glyphs/fonts in vector map styles.
+        // Native, high-contrast bitmap: the black outer contour separates the arrow
+        // from light roads, while the white keyline keeps it visible on dark roads
+        // and satellite imagery. The yellow body remains recognizable at a glance.
         val size = 96
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; strokeWidth = 12f; strokeJoin = Paint.Join.ROUND }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(255, 212, 0); style = Paint.Style.FILL }
+        val outerContour = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            style = Paint.Style.STROKE
+            strokeWidth = 20f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val innerKeyline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            style = Paint.Style.STROKE
+            strokeWidth = 9f
+            strokeJoin = Paint.Join.ROUND
+        }
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(255, 212, 0)
+            style = Paint.Style.FILL
+        }
         val path = Path().apply {
             moveTo(size * 0.5f, size * 0.06f)
-            lineTo(size * 0.86f, size * 0.91f)
+            lineTo(size * 0.90f, size * 0.92f)
             lineTo(size * 0.5f, size * 0.70f)
-            lineTo(size * 0.14f, size * 0.91f)
+            lineTo(size * 0.10f, size * 0.92f)
             close()
         }
-        canvas.drawPath(path, shadow)
+        canvas.drawPath(path, outerContour)
+        canvas.drawPath(path, innerKeyline)
         canvas.drawPath(path, fill)
         return bitmap
     }
