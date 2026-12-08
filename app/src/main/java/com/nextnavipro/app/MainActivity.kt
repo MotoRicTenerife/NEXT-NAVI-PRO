@@ -377,8 +377,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
         // Keep route, destination and latest GPS fix in this Activity while rotating.
         // Recreate only the view tree and MapView so portrait/landscape layouts are rebuilt.
-        gpsMarkerAnimator?.cancel()
-        gpsMarkerAnimator = null
+        cancelGpsMarkerAnimation()
         displayedMarkerLocation = null
         val oldMapView = mapView
         try {
@@ -1824,8 +1823,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
     private fun rebuildDashboardForDisplayMode() {
         if (!dashboardStarted) return
-        gpsMarkerAnimator?.cancel()
-        gpsMarkerAnimator = null
+        cancelGpsMarkerAnimation()
         val oldMapView = mapView
         try {
             oldMapView?.onPause()
@@ -6967,8 +6965,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         jarvisListening = false
         speedAlertActive = false
         speedAlertFlashRed = false
-        gpsMarkerAnimator?.cancel()
-        gpsMarkerAnimator = null
+        cancelGpsMarkerAnimation()
         mapView?.onDestroy()
         mapView = null
         navigationSpeech?.close()
