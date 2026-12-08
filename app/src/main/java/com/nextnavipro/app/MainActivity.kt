@@ -179,6 +179,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private var mapLayer = "standard"
     private var destinationPickerOpen = false
     private var gpsMarkerAnimator: ValueAnimator? = null
+    private var gpsMarkerAnimationSegment: GpsMarkerAnimationPolicy.Segment? = null
+    private var gpsMarkerAnimationLocation: Location? = null
     private var displayedMarkerLocation: Location? = null
     private var dashboardStarted = false
     private var activityStarted = false
@@ -6596,19 +6598,20 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         source.setGeoJson(org.maplibre.geojson.FeatureCollection.fromFeatures(features))
     }
 
+    private fun cancelGpsMarkerAnimation() {
+        gpsMarkerAnimator?.cancel()
+        gpsMarkerAnimator = null
+        gpsMarkerAnimationSegment = null
+        gpsMarkerAnimationLocation = null
+    }
+
     private fun animateGpsMarkerTo(target: Location, movingTimeMs: Long) {
-        // The live vehicle marker must follow the accepted GPS fix, never the planned route.
-        // Route geometry is reserved for maneuver guidance and route-progress calculations.
         val markerTarget = Location(target)
         val previousMarker = displayedMarkerLocation?.let { Location(it) }
         val reliableCourse = markerTarget.hasBearing() && markerTarget.hasSpeed() &&
             markerTarget.speed >= 3f &&
             (!markerTarget.hasBearingAccuracy() || markerTarget.bearingAccuracyDegrees <= 35f)
-        // Continue the marker's motion from the latest measured fix using a short,
-        // quality-gated display-only dead-reckoning horizon. The previous animation
-        // should already have brought the marker close to this fix; this next target
-        // keeps it moving between GNSS updates instead of moving briefly and then pausing.
-        // currentLocation and every navigation subsystem retain the measured/filtered fix.
+
         var predictionHorizonMs: Long? = null
         if (reliableCourse && movingTimeMs in 200L..1_000L) {
             val headingChange = previousMarker?.takeIf { it.hasBearing() }?.let {
@@ -6634,8 +6637,6 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             }
         }
         if (!reliableCourse) {
-            // At low speed or with a poor course estimate, hold the last stable heading.
-            // Never rotate the arrow using a stale Android bearing while stopped.
             if (previousMarker?.hasBearing() == true) {
                 markerTarget.bearing = previousMarker.bearing
                 markerTarget.setBearing(previousMarker.bearing)
@@ -6644,46 +6645,91 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             }
         }
         if (!mapStyleReady) {
+            cancelGpsMarkerAnimation()
             displayedMarkerLocation = Location(markerTarget)
             return
         }
-        val start = previousMarker ?: Location(markerTarget)
-        val distance = start.distanceTo(markerTarget)
-        gpsMarkerAnimator?.cancel()
-        if (!activityResumed || distance < 0.5f || distance > 80f) {
+
+        val current = previousMarker ?: Location(markerTarget)
+        val distance = current.distanceTo(markerTarget)
+        if (!activityResumed || distance > 80f) {
+            cancelGpsMarkerAnimation()
             displayedMarkerLocation = Location(markerTarget)
             updateUserMarker(markerTarget)
             return
         }
-        // When course and fix quality permit prediction, animate toward the projected
-        // position over exactly that prediction horizon. Otherwise use only the short
-        // correction animation; do not stretch a stale measured fix across the whole gap.
+        if (distance < 0.5f) {
+            if (gpsMarkerAnimator?.isRunning == true) return
+            cancelGpsMarkerAnimation()
+            displayedMarkerLocation = Location(markerTarget)
+            updateUserMarker(markerTarget)
+            return
+        }
+
         val durationMs = GpsMarkerAnimationPolicy.durationMillis(movingTimeMs, predictionHorizonMs)
         if (durationMs == null) {
+            cancelGpsMarkerAnimation()
             displayedMarkerLocation = Location(markerTarget)
             updateUserMarker(markerTarget)
             return
         }
-        val startBearing = if (start.hasBearing()) start.bearing else markerTarget.bearing
-        val targetBearing = if (markerTarget.hasBearing()) markerTarget.bearing else startBearing
-        val bearingDelta = ((targetBearing - startBearing + 540f) % 360f) - 180f
+
+        val now = SystemClock.elapsedRealtime()
+        val running = gpsMarkerAnimator?.isRunning == true
+        val segmentStartLocation = if (running) {
+            val exactPosition = gpsMarkerAnimationSegment?.let {
+                GpsMarkerAnimationPolicy.positionAt(it, now)
+            }
+            if (exactPosition == null) current else Location(markerTarget).apply {
+                latitude = exactPosition.latitude
+                longitude = exactPosition.longitude
+                exactPosition.bearingDegrees?.let {
+                    bearing = it
+                    setBearing(it)
+                } ?: removeBearing()
+            }
+        } else current
+        gpsMarkerAnimationSegment = GpsMarkerAnimationPolicy.Segment(
+            start = GpsMarkerAnimationPolicy.Position(
+                segmentStartLocation.latitude,
+                segmentStartLocation.longitude,
+                segmentStartLocation.takeIf { it.hasBearing() }?.bearing
+            ),
+            target = GpsMarkerAnimationPolicy.Position(
+                markerTarget.latitude,
+                markerTarget.longitude,
+                markerTarget.takeIf { it.hasBearing() }?.bearing
+            ),
+            startElapsedMs = now,
+            durationMs = durationMs
+        )
+        gpsMarkerAnimationLocation = Location(markerTarget)
+
+        // Retarget the current frame loop in place; do not cancel/recreate it per GNSS fix.
+        if (running) return
+
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = durationMs
+            duration = 1_000L
+            repeatCount = ValueAnimator.INFINITE
             interpolator = LinearInterpolator()
             addUpdateListener { animation ->
-                val fraction = animation.animatedValue as Float
-                val interpolated = Location(markerTarget).apply {
-                    latitude = start.latitude + (markerTarget.latitude - start.latitude) * fraction
-                    longitude = start.longitude + (markerTarget.longitude - start.longitude) * fraction
-                    if (hasBearing()) {
-                        bearing = (startBearing + bearingDelta * fraction + 360f) % 360f
-                        setBearing(bearing)
-                    }
-                }
-                displayedMarkerLocation = Location(interpolated)
-                updateUserMarker(interpolated, fraction)
-                if (animation.animatedFraction >= 1f && gpsMarkerAnimator === animation) {
-                    gpsMarkerAnimator = null
+                val segment = gpsMarkerAnimationSegment ?: return@addUpdateListener
+                val frameTime = SystemClock.elapsedRealtime()
+                val position = GpsMarkerAnimationPolicy.positionAt(segment, frameTime)
+                val frameLocation = gpsMarkerAnimationLocation?.let { Location(it) } ?: return@addUpdateListener
+                frameLocation.latitude = position.latitude
+                frameLocation.longitude = position.longitude
+                position.bearingDegrees?.let {
+                    frameLocation.bearing = it
+                    frameLocation.setBearing(it)
+                } ?: frameLocation.removeBearing()
+                val fraction = ((frameTime - segment.startElapsedMs).toFloat() /
+                    segment.durationMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                displayedMarkerLocation = Location(frameLocation)
+                updateUserMarker(frameLocation, fraction)
+                if (GpsMarkerAnimationPolicy.isComplete(segment, frameTime) &&
+                    gpsMarkerAnimator === animation) {
+                    cancelGpsMarkerAnimation()
                 }
             }
         }
