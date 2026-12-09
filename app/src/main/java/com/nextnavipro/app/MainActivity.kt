@@ -1639,6 +1639,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showMainMenu() {
         val choices = arrayOf(
             appText("Preferiti"),
+            appText("Luoghi di interesse"),
             appText("Modalità schermo"),
             appText("Ricerche recenti"),
             appText("Soglie tachimetro e avvisi"),
@@ -1654,16 +1655,17 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             .setItems(choices) { _, which ->
                 when (which) {
                     0 -> showFavoritesMenu()
-                    1 -> toggleTheme()
-                    2 -> showSearchHistory()
-                    3 -> showSpeedSettings()
-                    4 -> showWeatherForecast()
-                    5 -> showGpxMenu()
-                    6 -> showGpsDiagnosticsMenu()
-                    7 -> showVehicleProfileMenu()
-                    8 -> showJarvisMenu()
-                    9 -> showNavigationMapModeSettings()
-                    10 -> showAlertSpeedSourceSettings()
+                    1 -> showSavedPois()
+                    2 -> toggleTheme()
+                    3 -> showSearchHistory()
+                    4 -> showSpeedSettings()
+                    5 -> showWeatherForecast()
+                    6 -> showGpxMenu()
+                    7 -> showGpsDiagnosticsMenu()
+                    8 -> showVehicleProfileMenu()
+                    9 -> showJarvisMenu()
+                    10 -> showNavigationMapModeSettings()
+                    11 -> showAlertSpeedSourceSettings()
                 }
             }.setNegativeButton(appText("Chiudi"), null).show()
     }
@@ -4644,16 +4646,18 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showSavedPoiActions(poi: Triple<String, Double, Double>) {
         AlertDialog.Builder(this).setTitle(poi.first)
             .setMessage("Coordinate: ${String.format(Locale.US, "%.6f", poi.second)}, ${String.format(Locale.US, "%.6f", poi.third)}")
-            .setItems(arrayOf("Usa come destinazione", "Elimina luogo")) { _, which ->
-                if (which == 0) {
-                    destination = PlaceResult(poi.first, NavPoint(poi.second, poi.third), "Luogo salvato")
-                    refreshDestinationMarker()
-                    destinationInput.setText(poi.first)
-                    routeText.text = "DESTINAZIONE: " + poi.first + "\nPremi AVVIA NAVIGAZIONE"
-                    exitMapFullScreen()
-                    calculateSelectedRoute()
-                } else {
-                    AlertDialog.Builder(this).setTitle("Eliminare il luogo?")
+            .setItems(arrayOf("Usa come destinazione", "Modifica luogo", "Elimina luogo")) { _, which ->
+                when (which) {
+                    0 -> {
+                        destination = PlaceResult(poi.first, NavPoint(poi.second, poi.third), "Luogo salvato")
+                        refreshDestinationMarker()
+                        destinationInput.setText(poi.first)
+                        routeText.text = "DESTINAZIONE: " + poi.first + "\nPremi AVVIA NAVIGAZIONE"
+                        exitMapFullScreen()
+                        calculateSelectedRoute()
+                    }
+                    1 -> editSavedPoi(poi)
+                    2 -> AlertDialog.Builder(this).setTitle("Eliminare il luogo?")
                         .setMessage("«${poi.first}» verrà rimosso dai luoghi salvati.")
                         .setNegativeButton(appText("Annulla"), null)
                         .setPositiveButton("Elimina") { _, _ ->
@@ -4664,6 +4668,79 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                         }.show()
                 }
             }.setNegativeButton("Indietro") { _, _ -> showSavedPois() }.show()
+    }
+
+    private fun editSavedPoi(poi: Triple<String, Double, Double>) {
+        val nameInput = EditText(this).apply {
+            hint = "Nome del luogo"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            setText(poi.first)
+            setSingleLine(true)
+        }
+        val latitudeInput = EditText(this).apply {
+            hint = "Latitudine"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(poi.second.toString())
+            setSingleLine(true)
+        }
+        val longitudeInput = EditText(this).apply {
+            hint = "Longitudine"
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL or InputType.TYPE_NUMBER_FLAG_SIGNED
+            setText(poi.third.toString())
+            setSingleLine(true)
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(nameInput)
+            addView(latitudeInput)
+            addView(longitudeInput)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Modifica luogo")
+            .setView(fields)
+            .setPositiveButton("Salva", null)
+            .setNegativeButton("Annulla", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val newName = nameInput.text.toString().trim()
+                val latitude = latitudeInput.text.toString().trim().replace(',', '.').toDoubleOrNull()
+                val longitude = longitudeInput.text.toString().trim().replace(',', '.').toDoubleOrNull()
+                if (newName.isBlank()) {
+                    nameInput.error = "Inserisci un nome"
+                    return@setOnClickListener
+                }
+                if (latitude == null || latitude !in -90.0..90.0) {
+                    latitudeInput.error = "Latitudine non valida"
+                    return@setOnClickListener
+                }
+                if (longitude == null || longitude !in -180.0..180.0) {
+                    longitudeInput.error = "Longitudine non valida"
+                    return@setOnClickListener
+                }
+                val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+                val oldKey = "poi_" + poi.first
+                val newKey = "poi_" + newName
+                if (newKey != oldKey && prefs.contains(newKey)) {
+                    nameInput.error = "Esiste già un luogo con questo nome"
+                    return@setOnClickListener
+                }
+                val saved = prefs.edit()
+                    .remove(oldKey)
+                    .putString(newKey, "$latitude,$longitude")
+                    .commit()
+                if (!saved) {
+                    Toast.makeText(this, "Impossibile salvare le modifiche.", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                refreshSavedPoiMarkers()
+                dialog.dismiss()
+                Toast.makeText(this, "Luogo aggiornato: $newName", Toast.LENGTH_SHORT).show()
+                showSavedPois()
+            }
+        }
+        dialog.show()
     }
 
     private fun showPickedPointDialog(point: NavPoint) {
