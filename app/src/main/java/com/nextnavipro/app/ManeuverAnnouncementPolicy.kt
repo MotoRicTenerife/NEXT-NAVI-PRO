@@ -8,7 +8,7 @@ import java.util.Locale
  */
 internal object ManeuverAnnouncementPolicy {
     private val routineTypes = setOf(9, 16, 23, 24)
-    private val continuationTypes = setOf(1, 7, 8, 9, 16, 22, 23, 24)
+    private val continuationTypes = setOf(7, 8, 9, 16, 22, 23, 24)
 
     fun isRoutineContinuation(maneuvers: List<RouteManeuver>, index: Int): Boolean {
         if (index !in maneuvers.indices) return false
