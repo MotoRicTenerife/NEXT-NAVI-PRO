@@ -6287,7 +6287,10 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             routePoints = route.points,
             maneuvers = route.maneuvers,
             currentAlongRouteMeters = match.alongRouteMeters,
-            progressTracker = routeProgressTracker
+            progressTracker = routeProgressTracker,
+            shouldConsider = { index, _ ->
+                !ManeuverAnnouncementPolicy.isRoutineContinuation(route.maneuvers, index)
+            }
         )
         if (nextManeuver == null) {
             if (::maneuverIcon.isInitialized) maneuverIcon.text = ""
