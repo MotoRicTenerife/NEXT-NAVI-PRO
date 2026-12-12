@@ -1639,7 +1639,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showMainMenu() {
         val choices = arrayOf(
             appText("Preferiti"),
-            appText("Luoghi di interesse"),
+            appText("GESTIONE LUOGHI (modifica / elimina)"),
             appText("Modalità schermo"),
             appText("Ricerche recenti"),
             appText("Soglie tachimetro e avvisi"),
@@ -4552,7 +4552,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
         val firstRow = controlRow()
         addControl(firstRow, makeButton("CRUSCOTTO") { exitMapFullScreen() }, 1.25f)
-        addControl(firstRow, makeButton("LUOGHI") { showSavedPois() })
+        addControl(firstRow, makeButton("GESTISCI") { showSavedPois() })
         addControl(firstRow, makeButton("⌖ GPS") { recenterMapToGps() })
         addControl(firstRow, makeButton("LAYER") { showMapLayerPicker() })
 
@@ -4628,23 +4628,23 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val saved = readSavedPois()
         val bytes = savedPoisStorageBytes()
         if (saved.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("Luoghi salvati")
-                .setMessage("Non hai ancora salvato luoghi di interesse.\nMemoria usata dai luoghi: 0 KB")
+            AlertDialog.Builder(this).setTitle("GESTIONE LUOGHI")
+                .setMessage("Non hai ancora salvato luoghi di interesse.\nQuando ne salvi uno dalla mappa, lo troverai qui.\nMemoria usata: 0 KB")
                 .setPositiveButton("OK", null).show()
             return
         }
         val labels = saved.map { it.first }.toTypedArray()
         val kb = String.format(Locale.getDefault(), "%.2f", bytes / 1024.0)
         AlertDialog.Builder(this)
-            .setTitle("Luoghi salvati • ${saved.size}")
-            .setMessage("Memoria stimata dei dati dei luoghi: $kb KB.\nSeleziona un luogo per usarlo o eliminarlo.")
+            .setTitle("GESTIONE LUOGHI • ${saved.size}")
+            .setMessage("Memoria dati: $kb KB.\nTocca un luogo per usarlo come destinazione, modificarlo oppure eliminarlo.")
             .setItems(labels) { _, which -> showSavedPoiActions(saved[which]) }
             .setNegativeButton("Chiudi", null)
             .show()
     }
 
     private fun showSavedPoiActions(poi: Triple<String, Double, Double>) {
-        AlertDialog.Builder(this).setTitle(poi.first)
+        AlertDialog.Builder(this).setTitle("Gestisci luogo: " + poi.first)
             .setMessage("Coordinate: ${String.format(Locale.US, "%.6f", poi.second)}, ${String.format(Locale.US, "%.6f", poi.third)}")
             .setItems(arrayOf("Usa come destinazione", "Modifica luogo", "Elimina luogo")) { _, which ->
                 when (which) {
