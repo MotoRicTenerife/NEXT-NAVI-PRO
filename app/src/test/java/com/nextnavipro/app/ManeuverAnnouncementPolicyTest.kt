@@ -8,7 +8,7 @@ class ManeuverAnnouncementPolicyTest {
     @Test
     fun suppressesKeepLeftWhenRoadNameContinuesBeforeAndAfter() {
         val maneuvers = listOf(
-            RouteManeuver(0, "Start", 1, "TF-1"),
+            RouteManeuver(0, "Continue", 8, "TF-1"),
             RouteManeuver(12, "Keep left", 24, "TF-1"),
             RouteManeuver(30, "Continue", 8, "TF-1")
         )
