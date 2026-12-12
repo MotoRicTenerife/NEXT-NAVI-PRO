@@ -1639,7 +1639,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showMainMenu() {
         val choices = arrayOf(
             appText("Preferiti"),
-            appText("GESTIONE LUOGHI (modifica / elimina)"),
+            appText("GESTISCI LUOGHI SALVATI"),
             appText("Modalità schermo"),
             appText("Ricerche recenti"),
             appText("Soglie tachimetro e avvisi"),
