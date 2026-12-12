@@ -12,13 +12,15 @@ internal object RouteManeuverProgress {
         maneuvers: List<RouteManeuver>,
         currentAlongRouteMeters: Double,
         progressTracker: RouteProgressTracker,
-        passedToleranceMeters: Double = 8.0
+        passedToleranceMeters: Double = 8.0,
+        shouldConsider: (Int, RouteManeuver) -> Boolean = { _, _ -> true }
     ): NextRouteManeuver? {
         if (routePoints.size < 2 || maneuvers.isEmpty() ||
             !currentAlongRouteMeters.isFinite() || !passedToleranceMeters.isFinite() ||
             passedToleranceMeters < 0.0) return null
 
         for ((index, maneuver) in maneuvers.withIndex()) {
+            if (!shouldConsider(index, maneuver)) continue
             val maneuverAlong = progressTracker.distanceAtPoint(routePoints, maneuver.pointIndex) ?: continue
             val distance = maneuverAlong - currentAlongRouteMeters
             if (distance >= -passedToleranceMeters) {
