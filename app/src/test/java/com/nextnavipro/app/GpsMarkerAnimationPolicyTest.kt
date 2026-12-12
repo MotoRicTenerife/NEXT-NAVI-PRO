@@ -10,11 +10,13 @@ class GpsMarkerAnimationPolicyTest {
         assertEquals(500L, GpsMarkerAnimationPolicy.durationMillis(500L, 500L))
     }
 
-    @Test fun unreliablePredictionUsesOnlyAShortCorrectionAnimation() {
-        assertEquals(200L, GpsMarkerAnimationPolicy.durationMillis(250L))
-        assertEquals(220L, GpsMarkerAnimationPolicy.durationMillis(500L))
+    @Test fun correctionAnimationFollowsMostOfTheGpsFixInterval() {
+        assertEquals(225L, GpsMarkerAnimationPolicy.durationMillis(250L))
+        assertEquals(450L, GpsMarkerAnimationPolicy.durationMillis(500L))
+        assertEquals(900L, GpsMarkerAnimationPolicy.durationMillis(1_000L))
+        assertEquals(1_000L, GpsMarkerAnimationPolicy.durationMillis(2_500L))
         assertEquals(100L, GpsMarkerAnimationPolicy.durationMillis(80L))
-        assertEquals(100L, GpsMarkerAnimationPolicy.durationMillis(120L))
+        assertEquals(108L, GpsMarkerAnimationPolicy.durationMillis(120L))
     }
 
     @Test fun invalidOrStaleIntervalsDoNotInventAnInterpolatedJourney() {
