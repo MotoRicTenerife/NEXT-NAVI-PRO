@@ -3,7 +3,7 @@ package com.nextnavipro.app
 /** Display-only marker animation timing and retargeting math. */
 internal object GpsMarkerAnimationPolicy {
     private const val MIN_CORRECTION_ANIMATION_MS = 100L
-    private const val MAX_CORRECTION_ANIMATION_MS = 220L
+    private const val MAX_CORRECTION_ANIMATION_MS = 1_000L
     private const val MAX_FIX_GAP_MS = 2_500L
     private const val MAX_PREDICTION_ANIMATION_MS = 1_000L
 
@@ -16,7 +16,7 @@ internal object GpsMarkerAnimationPolicy {
             if (predictionHorizonMs !in 200L..MAX_PREDICTION_ANIMATION_MS) return null
             return predictionHorizonMs
         }
-        return (elapsedBetweenFixesMs * 0.8f).toLong()
+        return (elapsedBetweenFixesMs * 0.9f).toLong()
             .coerceIn(MIN_CORRECTION_ANIMATION_MS, MAX_CORRECTION_ANIMATION_MS)
     }
 
