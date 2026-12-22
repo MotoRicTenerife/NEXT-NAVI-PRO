@@ -6691,7 +6691,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             (!markerTarget.hasBearingAccuracy() || markerTarget.bearingAccuracyDegrees <= 35f)
 
         var predictionHorizonMs: Long? = null
-        if (reliableCourse && movingTimeMs in 200L..1_000L) {
+        // During active navigation do not dead-reckon the marker away from the routed road.\n        // Prediction remains available in free-drive mode; route guidance uses accepted GPS fixes.\n        if (routeResult == null && reliableCourse && movingTimeMs in 200L..1_000L) {
             val headingChange = previousMarker?.takeIf { it.hasBearing() }?.let {
                 abs(((markerTarget.bearing - it.bearing + 540f) % 360f) - 180f)
             } ?: 0f
