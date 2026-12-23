@@ -1639,7 +1639,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showMainMenu() {
         val choices = arrayOf(
             appText("Preferiti"),
-            appText("GESTISCI LUOGHI SALVATI"),
+            appText("FLAGS / LUOGHI • MODIFICA ED ELIMINA"),
             appText("Modalità schermo"),
             appText("Ricerche recenti"),
             appText("Soglie tachimetro e avvisi"),
@@ -4552,7 +4552,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
         val firstRow = controlRow()
         addControl(firstRow, makeButton("CRUSCOTTO") { exitMapFullScreen() }, 1.25f)
-        addControl(firstRow, makeButton("GESTISCI") { showSavedPois() })
+        addControl(firstRow, makeButton("FLAGS / LUOGHI") { showSavedPois() })
         addControl(firstRow, makeButton("⌖ GPS") { recenterMapToGps() })
         addControl(firstRow, makeButton("LAYER") { showMapLayerPicker() })
 
