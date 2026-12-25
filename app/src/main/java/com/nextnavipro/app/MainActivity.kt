@@ -6822,14 +6822,19 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val rendered = Location(location)
         val now = SystemClock.elapsedRealtime()
         val compassFresh = lastCompassEventElapsedMs > 0L && now - lastCompassEventElapsedMs <= 1_500L
-        val gpsFixAgeMs = if (location.elapsedRealtimeNanos > 0L) {
-            ((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L).coerceAtLeast(0L)
+        // Heading reliability must come from the newest real GNSS fix, not the animated
+        // marker frame. Animation frames may not retain bearing-accuracy metadata and can
+        // therefore make a perfectly good moving GPS course look unreliable for one frame,
+        // briefly switching the arrow to the phone compass on every sensor callback.
+        val headingFix = lastRawGpsLocation ?: currentLocation ?: location
+        val gpsFixAgeMs = if (headingFix.elapsedRealtimeNanos > 0L) {
+            ((SystemClock.elapsedRealtimeNanos() - headingFix.elapsedRealtimeNanos) / 1_000_000L).coerceAtLeast(0L)
         } else null
         val decision = adaptiveHeadingFusion.select(
             nowElapsedMs = now,
-            gpsBearingDegrees = location.takeIf { it.hasBearing() }?.bearing,
-            speedMetersPerSecond = location.takeIf { it.hasSpeed() }?.speed,
-            gpsBearingAccuracyDegrees = location.takeIf { it.hasBearingAccuracy() }?.bearingAccuracyDegrees,
+            gpsBearingDegrees = headingFix.takeIf { it.hasBearing() }?.bearing,
+            speedMetersPerSecond = headingFix.takeIf { it.hasSpeed() }?.speed,
+            gpsBearingAccuracyDegrees = headingFix.takeIf { it.hasBearingAccuracy() }?.bearingAccuracyDegrees,
             gpsFixAgeMs = gpsFixAgeMs,
             compassBearingDegrees = compassTrueHeadingDegrees.takeIf { compassFresh },
             compassAccuracyLevel = compassAccuracyLevel
