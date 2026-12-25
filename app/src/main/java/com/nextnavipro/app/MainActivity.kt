@@ -1639,7 +1639,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showMainMenu() {
         val choices = arrayOf(
             appText("Preferiti"),
-            appText("GESTISCI LUOGHI SALVATI"),
+            appText("FLAGS / LUOGHI • MODIFICA ED ELIMINA"),
             appText("Modalità schermo"),
             appText("Ricerche recenti"),
             appText("Soglie tachimetro e avvisi"),
@@ -4552,7 +4552,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
         val firstRow = controlRow()
         addControl(firstRow, makeButton("CRUSCOTTO") { exitMapFullScreen() }, 1.25f)
-        addControl(firstRow, makeButton("GESTISCI") { showSavedPois() })
+        addControl(firstRow, makeButton("FLAGS / LUOGHI") { showSavedPois() })
         addControl(firstRow, makeButton("⌖ GPS") { recenterMapToGps() })
         addControl(firstRow, makeButton("LAYER") { showMapLayerPicker() })
 
@@ -6691,7 +6691,9 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             (!markerTarget.hasBearingAccuracy() || markerTarget.bearingAccuracyDegrees <= 35f)
 
         var predictionHorizonMs: Long? = null
-        if (reliableCourse && movingTimeMs in 200L..1_000L) {
+        // During active navigation do not dead-reckon the marker away from the routed road.
+        // Prediction remains available in free-drive mode; route guidance uses accepted GPS fixes.
+        if (routeResult == null && reliableCourse && movingTimeMs in 200L..1_000L) {
             val headingChange = previousMarker?.takeIf { it.hasBearing() }?.let {
                 abs(((markerTarget.bearing - it.bearing + 540f) % 360f) - 180f)
             } ?: 0f
@@ -6820,14 +6822,19 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val rendered = Location(location)
         val now = SystemClock.elapsedRealtime()
         val compassFresh = lastCompassEventElapsedMs > 0L && now - lastCompassEventElapsedMs <= 1_500L
-        val gpsFixAgeMs = if (location.elapsedRealtimeNanos > 0L) {
-            ((SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000L).coerceAtLeast(0L)
+        // Heading reliability must come from the newest real GNSS fix, not the animated
+        // marker frame. Animation frames may not retain bearing-accuracy metadata and can
+        // therefore make a perfectly good moving GPS course look unreliable for one frame,
+        // briefly switching the arrow to the phone compass on every sensor callback.
+        val headingFix = lastRawGpsLocation ?: currentLocation ?: location
+        val gpsFixAgeMs = if (headingFix.elapsedRealtimeNanos > 0L) {
+            ((SystemClock.elapsedRealtimeNanos() - headingFix.elapsedRealtimeNanos) / 1_000_000L).coerceAtLeast(0L)
         } else null
         val decision = adaptiveHeadingFusion.select(
             nowElapsedMs = now,
-            gpsBearingDegrees = location.takeIf { it.hasBearing() }?.bearing,
-            speedMetersPerSecond = location.takeIf { it.hasSpeed() }?.speed,
-            gpsBearingAccuracyDegrees = location.takeIf { it.hasBearingAccuracy() }?.bearingAccuracyDegrees,
+            gpsBearingDegrees = headingFix.takeIf { it.hasBearing() }?.bearing,
+            speedMetersPerSecond = headingFix.takeIf { it.hasSpeed() }?.speed,
+            gpsBearingAccuracyDegrees = headingFix.takeIf { it.hasBearingAccuracy() }?.bearingAccuracyDegrees,
             gpsFixAgeMs = gpsFixAgeMs,
             compassBearingDegrees = compassTrueHeadingDegrees.takeIf { compassFresh },
             compassAccuracyLevel = compassAccuracyLevel
