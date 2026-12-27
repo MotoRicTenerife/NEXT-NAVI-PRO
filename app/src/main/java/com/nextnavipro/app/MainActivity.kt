@@ -1708,39 +1708,55 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\n\n")
             append("I viaggi GPX e i CSV non vengono eliminati automaticamente. La pulizia della cache può richiedere di scaricare di nuovo alcune risorse della mappa.")
         }
-        val choices = arrayOf(
-            "Aggiorna conteggio",
-            "Pulisci cache temporanea…",
-            "Apri gestione viaggi e CSV"
-        )
-        AlertDialog.Builder(this).setTitle("Memoria NEXT NAVI PRO")
-            .setMessage(summary)
-            .setItems(choices) { _, which ->
-                when (which) {
-                    0 -> showAppStorageMenu()
-                    1 -> {
-                        val before = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
-                        AlertDialog.Builder(this).setTitle("Pulire la cache?")
-                            .setMessage("Saranno rimossi solo i file nella cache dell'app. GPX, CSV, preferiti, impostazioni e memoria di Jarvis non verranno cancellati. Alcune risorse della mappa potrebbero essere scaricate di nuovo.")
-                            .setNegativeButton(appText("Annulla"), null)
-                            .setPositiveButton("Pulisci cache") { _, _ ->
-                                val internalOk = runCatching {
-                                    cacheDir.deleteRecursively()
-                                    cacheDir.mkdirs()
-                                }.getOrDefault(false)
-                                val externalOk = runCatching {
-                                    externalCacheDir?.let { it.deleteRecursively(); it.mkdirs() } ?: true
-                                }.getOrDefault(false)
-                                val after = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
-                                val freed = (before - after).coerceAtLeast(0L)
-                                val status = if (internalOk && externalOk) "Cache pulita." else "Pulizia parziale: alcuni file non sono stati rimossi."
-                                Toast.makeText(this, "$status Spazio liberato: ${formatStorageSize(freed)}", Toast.LENGTH_LONG).show()
-                                showAppStorageMenu()
-                            }.show()
-                    }
-                    2 -> showGpsDiagnosticsMenu()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Memoria NEXT NAVI PRO")
+            .setNegativeButton(appText("Chiudi"), null)
+            .create()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+            addView(TextView(this@MainActivity).apply {
+                text = summary
+                textSize = 14f
+                setPadding(0, 0, 0, dp(10))
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        fun action(label: String, onClick: () -> Unit) {
+            panel.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener {
+                    dialog.dismiss()
+                    onClick()
                 }
-            }.setNegativeButton(appText("Chiudi"), null).show()
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                bottomMargin = dp(6)
+            })
+        }
+        action("Aggiorna conteggio") { showAppStorageMenu() }
+        action("Pulisci cache temporanea…") {
+            val before = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
+            AlertDialog.Builder(this).setTitle("Pulire la cache?")
+                .setMessage("Saranno rimossi solo i file nella cache dell'app. GPX, CSV, preferiti, impostazioni e memoria di Jarvis non verranno cancellati. Alcune risorse della mappa potrebbero essere scaricate di nuovo.")
+                .setNegativeButton(appText("Annulla"), null)
+                .setPositiveButton("Pulisci cache") { _, _ ->
+                    val internalOk = runCatching {
+                        cacheDir.deleteRecursively()
+                        cacheDir.mkdirs()
+                    }.getOrDefault(false)
+                    val externalOk = runCatching {
+                        externalCacheDir?.let { it.deleteRecursively(); it.mkdirs() } ?: true
+                    }.getOrDefault(false)
+                    val after = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
+                    val freed = (before - after).coerceAtLeast(0L)
+                    val status = if (internalOk && externalOk) "Cache pulita." else "Pulizia parziale: alcuni file non sono stati rimossi."
+                    Toast.makeText(this, "$status Spazio liberato: ${formatStorageSize(freed)}", Toast.LENGTH_LONG).show()
+                    showAppStorageMenu()
+                }.show()
+        }
+        action("Apri gestione viaggi e CSV") { showGpsDiagnosticsMenu() }
+        dialog.setView(panel)
+        dialog.show()
     }
 
     private fun showFavoritesMenu() {
