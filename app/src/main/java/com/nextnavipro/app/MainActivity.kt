@@ -2046,9 +2046,137 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     showGpsDiagnosticsMenu()
                 }.show()
         }
+        val temporaryCount = interruptedRecordingFiles().size
+        action("Gestisci file temporanei / checkpoint ($temporaryCount)") { showInterruptedRecordingFiles() }
         if (checkpoint.isFile) action("Recupera CSV interrotto") { recoverGpsDiagnosticCheckpoint() }
         dialog.setView(panel)
         dialog.show()
+    }
+
+    /**
+     * Lists only app-owned recording checkpoints and unfinished .tmp files.
+     * These files are never removed automatically: the user can recover valid checkpoints
+     * or explicitly delete them after the app confirms that no recording is active.
+     */
+    private fun interruptedRecordingFiles(): List<File> {
+        val known = listOf(
+            File(gpxDirectory(), "gpx_recording_in_progress.gpx"),
+            File(gpxDirectory(), "gpx_recording_in_progress.tmp"),
+            File(gpsDiagnosticsDirectory(), "gps_trace_in_progress.csv"),
+            File(gpsDiagnosticsDirectory(), "gps_trace_in_progress.tmp"),
+            File(gpsDiagnosticsDirectory(), "arrow_trace_in_progress.csv")
+        )
+        val additionalTemps = gpxDirectory().listFiles()?.filter { it.isFile && it.name.endsWith(".tmp", true) }.orEmpty() +
+            gpsDiagnosticsDirectory().listFiles()?.filter { it.isFile && it.name.endsWith(".tmp", true) }.orEmpty()
+        return (known + additionalTemps)
+            .filter { it.isFile }
+            .distinctBy { it.absolutePath }
+            .sortedByDescending { it.lastModified() }
+    }
+
+    private fun showInterruptedRecordingFiles() {
+        val files = interruptedRecordingFiles()
+        if (files.isEmpty()) {
+            AlertDialog.Builder(this)
+                .setTitle("File temporanei e checkpoint")
+                .setMessage("Nessun file temporaneo o checkpoint di registrazione presente. Non ci sono residui da pulire.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val active = recordingGpx || gpsDiagnosticRecording
+        val rows = files.map { file ->
+            val modified = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+                .format(java.util.Date(file.lastModified()))
+            "${file.name} • ${formatStorageSize(file.length())} • $modified"
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Temporanei / checkpoint • ${files.size}")
+            .setMessage(if (active) "Registrazione attiva: i file in uso sono protetti e non possono essere eliminati." else
+                "Seleziona un file per recuperarlo, quando possibile, oppure eliminarlo con conferma.")
+            .setItems(rows) { _, which -> showInterruptedRecordingFileActions(files[which]) }
+            .setNegativeButton("Chiudi", null)
+            .show()
+    }
+
+    private fun showInterruptedRecordingFileActions(file: File) {
+        if (!file.isFile) {
+            Toast.makeText(this, "Il file non è più presente.", Toast.LENGTH_LONG).show()
+            showInterruptedRecordingFiles()
+            return
+        }
+        if (recordingGpx || gpsDiagnosticRecording) {
+            AlertDialog.Builder(this)
+                .setTitle("Registrazione in corso")
+                .setMessage("Non è possibile intervenire sui checkpoint mentre una registrazione è attiva. Ferma e salva prima la registrazione.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val ageMs = (System.currentTimeMillis() - file.lastModified()).coerceAtLeast(0L)
+        val isTemporary = file.name.endsWith(".tmp", true)
+        val isFreshTemporary = isTemporary && ageMs < 60L * 60L * 1000L
+        if (isFreshTemporary) {
+            AlertDialog.Builder(this)
+                .setTitle("File temporaneo recente")
+                .setMessage("${file.name} è stato modificato da meno di un'ora. Per evitare di interrompere un salvataggio ancora in corso, la cancellazione è temporaneamente bloccata. Riprova più tardi.")
+                .setPositiveButton("OK", null)
+                .show()
+            return
+        }
+        val checkpointNames = setOf(
+            "gpx_recording_in_progress.gpx",
+            "gps_trace_in_progress.csv",
+            "arrow_trace_in_progress.csv"
+        )
+        val isCheckpoint = file.name in checkpointNames
+        val size = formatStorageSize(file.length())
+        val modified = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+            .format(java.util.Date(file.lastModified()))
+        if (isCheckpoint) {
+            AlertDialog.Builder(this)
+                .setTitle(file.name)
+                .setMessage("Dimensione: $size\nUltima modifica: $modified\n\nIl checkpoint può contenere una registrazione recuperabile.")
+                .setItems(arrayOf("Recupera tutti i checkpoint disponibili", "Elimina questo checkpoint")) { _, which ->
+                    when (which) {
+                        0 -> {
+                            recoverInterruptedPairedRecording()
+                            val remaining = interruptedRecordingFiles().count { it.name in checkpointNames }
+                            Toast.makeText(this,
+                                if (remaining < checkpointNames.size) "Recupero eseguito: controlla l'archivio GPX / CSV." else "Nessun checkpoint recuperabile: i file originali sono stati conservati.",
+                                Toast.LENGTH_LONG).show()
+                            showInterruptedRecordingFiles()
+                        }
+                        1 -> confirmDeleteTemporaryRecordingFile(file)
+                    }
+                }
+                .setNegativeButton("Indietro") { _, _ -> showInterruptedRecordingFiles() }
+                .show()
+        } else {
+            AlertDialog.Builder(this)
+                .setTitle("File temporaneo incompleto")
+                .setMessage("File: ${file.name}\nDimensione: $size\nUltima modifica: $modified\n\nNon è considerato un checkpoint recuperabile. Puoi eliminarlo dopo aver verificato che non serva più.")
+                .setNegativeButton("Annulla", null)
+                .setPositiveButton("Elimina…") { _, _ -> confirmDeleteTemporaryRecordingFile(file) }
+                .show()
+        }
+    }
+
+    private fun confirmDeleteTemporaryRecordingFile(file: File) {
+        if (recordingGpx || gpsDiagnosticRecording) {
+            Toast.makeText(this, "Eliminazione bloccata: registrazione attiva.", Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Eliminare definitivamente il file?")
+            .setMessage("Verrà eliminato solo questo file interno:\n${file.name}\n\nNon verranno toccati viaggi salvati, preferiti, impostazioni o memoria Jarvis.")
+            .setNegativeButton("Annulla", null)
+            .setPositiveButton("Elimina") { _, _ ->
+                val deleted = !file.exists() || file.delete()
+                Toast.makeText(this, if (deleted) "File temporaneo eliminato." else "Eliminazione non riuscita.", Toast.LENGTH_LONG).show()
+                showInterruptedRecordingFiles()
+            }
+            .show()
     }
 
     private fun recoverGpsDiagnosticCheckpoint() {
