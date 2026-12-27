@@ -2176,7 +2176,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             .setNegativeButton("Annulla", null)
             .setPositiveButton("Elimina") { _, _ ->
                 val deleted = !file.exists() || file.delete()
-                Toast.makeText(this, if (deleted) "File temporaneo eliminato." else "Eliminazione non riuscita.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, if (deleted) "File interno eliminato." else "Eliminazione non riuscita.", Toast.LENGTH_LONG).show()
                 showInterruptedRecordingFiles()
             }
             .show()
