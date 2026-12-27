@@ -1649,7 +1649,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             appText("Modalità veicolo: MOTO (attiva)"),
             appText("Jarvis • Assistente e impostazioni"),
             appText("Visualizzazione: " + if (navigationMapMode) "Mappa + pannello" else "Cruscotto"),
-            appText("Scarto velocità GPS: " + (if (motorcycleSpeedOffsetKmh >= 0) "+" else "") + motorcycleSpeedOffsetKmh + " km/h (tocca per modificare)")
+            appText("Scarto velocità GPS: " + (if (motorcycleSpeedOffsetKmh >= 0) "+" else "") + motorcycleSpeedOffsetKmh + " km/h (tocca per modificare)"),
+            appText("Memoria e spazio occupato")
         )
         AlertDialog.Builder(this).setTitle(appText("NEXT NAVI PRO • Menu"))
             .setItems(choices) { _, which ->
@@ -1666,6 +1667,78 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     9 -> showJarvisMenu()
                     10 -> showNavigationMapModeSettings()
                     11 -> showAlertSpeedSourceSettings()
+                    12 -> showAppStorageMenu()
+                }
+            }.setNegativeButton(appText("Chiudi"), null).show()
+    }
+
+
+    private fun storageDirectoryBytes(directory: File?): Long {
+        if (directory == null || !directory.exists()) return 0L
+        if (directory.isFile) return directory.length()
+        return directory.listFiles()?.sumOf { storageDirectoryBytes(it) } ?: 0L
+    }
+
+    private fun formatStorageSize(bytes: Long): String {
+        if (bytes < 1024L) return "$bytes B"
+        val kb = bytes / 1024.0
+        if (kb < 1024.0) return String.format(Locale.getDefault(), "%.1f KB", kb)
+        val mb = kb / 1024.0
+        if (mb < 1024.0) return String.format(Locale.getDefault(), "%.2f MB", mb)
+        return String.format(Locale.getDefault(), "%.2f GB", mb / 1024.0)
+    }
+
+    private fun showAppStorageMenu() {
+        val privateDataBytes = storageDirectoryBytes(dataDir)
+        val filesBytes = storageDirectoryBytes(filesDir)
+        val cacheBytes = storageDirectoryBytes(cacheDir)
+        val codeCacheBytes = storageDirectoryBytes(codeCacheDir)
+        val externalCacheBytes = storageDirectoryBytes(externalCacheDir)
+        val gpxBytes = storageDirectoryBytes(gpxDirectory())
+        val diagnosticsBytes = storageDirectoryBytes(gpsDiagnosticsDirectory())
+        val otherDataBytes = (privateDataBytes - filesBytes - cacheBytes - codeCacheBytes).coerceAtLeast(0L)
+        val appDataBytes = privateDataBytes + externalCacheBytes
+        val summary = buildString {
+            append("Dati privati app: ").append(formatStorageSize(appDataBytes)).append("\\n")
+            append("  • Archivio e file interni: ").append(formatStorageSize(filesBytes)).append("\\n")
+            append("    – GPX: ").append(formatStorageSize(gpxBytes)).append("\\n")
+            append("    – GPS / telemetria freccia: ").append(formatStorageSize(diagnosticsBytes)).append("\\n")
+            append("  • Cache app (può includere risorse mappe): ").append(formatStorageSize(cacheBytes + externalCacheBytes)).append("\\n")
+            append("  • Cache codice: ").append(formatStorageSize(codeCacheBytes)).append("\\n")
+            append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\\n\\n")
+            append("I viaggi GPX e i CSV non vengono eliminati automaticamente. La pulizia della cache può richiedere di scaricare di nuovo alcune risorse della mappa.")
+        }
+        val choices = arrayOf(
+            "Aggiorna conteggio",
+            "Pulisci cache temporanea…",
+            "Apri gestione viaggi e CSV"
+        )
+        AlertDialog.Builder(this).setTitle("Memoria NEXT NAVI PRO")
+            .setMessage(summary)
+            .setItems(choices) { _, which ->
+                when (which) {
+                    0 -> showAppStorageMenu()
+                    1 -> {
+                        val before = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
+                        AlertDialog.Builder(this).setTitle("Pulire la cache?")
+                            .setMessage("Saranno rimossi solo i file nella cache dell'app. GPX, CSV, preferiti, impostazioni e memoria di Jarvis non verranno cancellati. Alcune risorse della mappa potrebbero essere scaricate di nuovo.")
+                            .setNegativeButton(appText("Annulla"), null)
+                            .setPositiveButton("Pulisci cache") { _, _ ->
+                                val internalOk = runCatching {
+                                    cacheDir.deleteRecursively()
+                                    cacheDir.mkdirs()
+                                }.getOrDefault(false)
+                                val externalOk = runCatching {
+                                    externalCacheDir?.let { it.deleteRecursively(); it.mkdirs() } ?: true
+                                }.getOrDefault(false)
+                                val after = storageDirectoryBytes(cacheDir) + storageDirectoryBytes(externalCacheDir)
+                                val freed = (before - after).coerceAtLeast(0L)
+                                val status = if (internalOk && externalOk) "Cache pulita." else "Pulizia parziale: alcuni file non sono stati rimossi."
+                                Toast.makeText(this, "$status Spazio liberato: ${formatStorageSize(freed)}", Toast.LENGTH_LONG).show()
+                                showAppStorageMenu()
+                            }.show()
+                    }
+                    2 -> showGpsDiagnosticsMenu()
                 }
             }.setNegativeButton(appText("Chiudi"), null).show()
     }
