@@ -1696,6 +1696,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val externalCacheBytes = storageDirectoryBytes(externalCacheDir)
         val gpxBytes = storageDirectoryBytes(gpxDirectory())
         val diagnosticsBytes = storageDirectoryBytes(gpsDiagnosticsDirectory())
+        val temporaryFiles = interruptedRecordingFiles()
+        val temporaryBytes = temporaryFiles.sumOf { it.length() }
         val otherDataBytes = (privateDataBytes - filesBytes - cacheBytes - codeCacheBytes).coerceAtLeast(0L)
         val appDataBytes = privateDataBytes + externalCacheBytes
         val summary = buildString {
@@ -1703,6 +1705,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             append("  • Archivio e file interni: ").append(formatStorageSize(filesBytes)).append("\n")
             append("    – GPX: ").append(formatStorageSize(gpxBytes)).append("\n")
             append("    – GPS / telemetria freccia: ").append(formatStorageSize(diagnosticsBytes)).append("\n")
+            append("    – Temporanei / checkpoint: ").append(formatStorageSize(temporaryBytes)).append(" (").append(temporaryFiles.size).append(" file)\n")
             append("  • Cache app (può includere risorse mappe): ").append(formatStorageSize(cacheBytes + externalCacheBytes)).append("\n")
             append("  • Cache codice: ").append(formatStorageSize(codeCacheBytes)).append("\n")
             append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\n\n")
@@ -1754,6 +1757,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     showAppStorageMenu()
                 }.show()
         }
+        action("Gestisci file temporanei / checkpoint (${temporaryFiles.size})") { showInterruptedRecordingFiles() }
         action("Apri gestione viaggi e CSV") { showGpsDiagnosticsMenu() }
         dialog.setView(panel)
         dialog.show()
