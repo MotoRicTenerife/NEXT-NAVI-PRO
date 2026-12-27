@@ -2141,9 +2141,8 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                     when (which) {
                         0 -> {
                             recoverInterruptedPairedRecording()
-                            val remaining = interruptedRecordingFiles().count { it.name in checkpointNames }
                             Toast.makeText(this,
-                                if (remaining < checkpointNames.size) "Recupero eseguito: controlla l'archivio GPX / CSV." else "Nessun checkpoint recuperabile: i file originali sono stati conservati.",
+                                if (!file.exists()) "Checkpoint recuperato: controlla l'archivio GPX / CSV." else "Recupero non completato: il checkpoint originale è stato conservato.",
                                 Toast.LENGTH_LONG).show()
                             showInterruptedRecordingFiles()
                         }
