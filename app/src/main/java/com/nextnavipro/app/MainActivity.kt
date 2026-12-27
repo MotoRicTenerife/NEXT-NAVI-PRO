@@ -1705,7 +1705,7 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             append("  • Archivio e file interni: ").append(formatStorageSize(filesBytes)).append("\n")
             append("    – GPX: ").append(formatStorageSize(gpxBytes)).append("\n")
             append("    – GPS / telemetria freccia: ").append(formatStorageSize(diagnosticsBytes)).append("\n")
-            append("    – Temporanei / checkpoint: ").append(formatStorageSize(temporaryBytes)).append(" (").append(temporaryFiles.size).append(" file)\n")
+            append("    – Di cui temporanei / checkpoint: ").append(formatStorageSize(temporaryBytes)).append(" (").append(temporaryFiles.size).append(" file)\n")
             append("  • Cache app (può includere risorse mappe): ").append(formatStorageSize(cacheBytes + externalCacheBytes)).append("\n")
             append("  • Cache codice: ").append(formatStorageSize(codeCacheBytes)).append("\n")
             append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\n\n")
