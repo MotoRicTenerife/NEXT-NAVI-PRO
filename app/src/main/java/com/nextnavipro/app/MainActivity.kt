@@ -1699,13 +1699,13 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
         val otherDataBytes = (privateDataBytes - filesBytes - cacheBytes - codeCacheBytes).coerceAtLeast(0L)
         val appDataBytes = privateDataBytes + externalCacheBytes
         val summary = buildString {
-            append("Dati privati app: ").append(formatStorageSize(appDataBytes)).append("\\n")
-            append("  • Archivio e file interni: ").append(formatStorageSize(filesBytes)).append("\\n")
-            append("    – GPX: ").append(formatStorageSize(gpxBytes)).append("\\n")
-            append("    – GPS / telemetria freccia: ").append(formatStorageSize(diagnosticsBytes)).append("\\n")
-            append("  • Cache app (può includere risorse mappe): ").append(formatStorageSize(cacheBytes + externalCacheBytes)).append("\\n")
-            append("  • Cache codice: ").append(formatStorageSize(codeCacheBytes)).append("\\n")
-            append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\\n\\n")
+            append("Dati privati app: ").append(formatStorageSize(appDataBytes)).append("\n")
+            append("  • Archivio e file interni: ").append(formatStorageSize(filesBytes)).append("\n")
+            append("    – GPX: ").append(formatStorageSize(gpxBytes)).append("\n")
+            append("    – GPS / telemetria freccia: ").append(formatStorageSize(diagnosticsBytes)).append("\n")
+            append("  • Cache app (può includere risorse mappe): ").append(formatStorageSize(cacheBytes + externalCacheBytes)).append("\n")
+            append("  • Cache codice: ").append(formatStorageSize(codeCacheBytes)).append("\n")
+            append("  • Database e preferenze: ").append(formatStorageSize(otherDataBytes)).append("\n\n")
             append("I viaggi GPX e i CSV non vengono eliminati automaticamente. La pulizia della cache può richiedere di scaricare di nuovo alcune risorse della mappa.")
         }
         val choices = arrayOf(
