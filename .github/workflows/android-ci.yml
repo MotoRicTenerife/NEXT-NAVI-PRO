@@ -5,7 +5,7 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: [ main, master, fix/jarvis-render-backend, fix/alpha28-storage-usage-management-2026-12-27 ]
+    branches: [ main, master, fix/jarvis-render-backend ]
   pull_request:
   workflow_dispatch:
 permissions:
