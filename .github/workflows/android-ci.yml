@@ -5,8 +5,9 @@ concurrency:
   cancel-in-progress: true
 on:
   push:
-    branches: [ main, master, fix/jarvis-render-backend ]
+    branches: [ main, master, fix/jarvis-render-backend, fix/alpha28-storage-usage-management-2026-12-27 ]
   pull_request:
+  # Alpha28: push commits on the isolated branch to validate the APK.
   workflow_dispatch:
 permissions:
   actions: read
