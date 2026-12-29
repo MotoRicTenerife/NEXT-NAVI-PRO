@@ -2085,35 +2085,35 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             .setTitle("Temporanei / checkpoint • ${files.size}")
             .setNegativeButton("Chiudi", null)
             .create()
-        val panel = LinearLayout(this).apply {
+        val panel = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(this@MainActivity).apply {
             text = if (active) "Registrazione attiva: i file in uso sono protetti. Ferma e salva la registrazione prima di intervenire." else
                 "Seleziona un file. Per ogni elemento trovi azioni esplicite: recupera (se disponibile) oppure elimina con conferma."
             textSize = 14f
             setPadding(0, 0, 0, dp(10))
         })
         if (files.isEmpty()) {
-            panel.addView(TextView(this).apply {
+            panel.addView(TextView(this@MainActivity).apply {
                 text = "Nessun file temporaneo o checkpoint presente."
                 textSize = 15f
                 setPadding(0, dp(12), 0, dp(12))
             })
         } else {
             files.forEach { file ->
-                val row = LinearLayout(this).apply {
+                val row = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, dp(6), 0, dp(8))
                 }
                 val modified = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
                     .format(java.util.Date(file.lastModified()))
-                row.addView(TextView(this).apply {
+                row.addView(TextView(this@MainActivity).apply {
                     text = "${file.name}\n${formatStorageSize(file.length())} • ${modified}"
                     textSize = 13f
                 })
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val actions = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
                 val isCheckpoint = file.name in setOf(
                     "gpx_recording_in_progress.gpx",
                     "gps_trace_in_progress.csv",
@@ -2145,11 +2145,11 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(actions)
                 panel.addView(row)
-                panel.addView(View(this).apply { setBackgroundColor(0x33808080) },
+                panel.addView(View(this@MainActivity).apply { setBackgroundColor(0x33808080) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
             }
         }
-        val scroll = android.widget.ScrollView(this).apply { addView(panel) }
+        val scroll = android.widget.ScrollView(this@MainActivity).apply { addView(panel) }
         dialog.setView(scroll)
         dialog.show()
     }
@@ -4902,31 +4902,31 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             .setTitle("GESTIONE LUOGHI • ${saved.size}")
             .setNegativeButton("Chiudi", null)
             .create()
-        val panel = LinearLayout(this).apply {
+        val panel = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(8), dp(16), dp(8))
         }
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(this@MainActivity).apply {
             text = "Memoria dati: ${String.format(Locale.getDefault(), "%.2f", bytes / 1024.0)} KB. Tocca MODIFICA o ELIMINA accanto al luogo. Le bandierine Casa e dei luoghi salvati sono gestibili anche dalla mappa."
             textSize = 14f
             setPadding(0, 0, 0, dp(10))
         })
         if (saved.isEmpty()) {
-            panel.addView(TextView(this).apply {
+            panel.addView(TextView(this@MainActivity).apply {
                 text = "Non hai ancora salvato luoghi di interesse. Quando ne salvi uno dalla mappa, lo troverai qui."
                 textSize = 15f
             })
         } else {
             saved.forEach { poi ->
-                val row = LinearLayout(this).apply {
+                val row = LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(0, dp(6), 0, dp(6))
                 }
-                row.addView(TextView(this).apply {
+                row.addView(TextView(this@MainActivity).apply {
                     text = poi.first + "\n" + String.format(Locale.US, "%.6f, %.6f", poi.second, poi.third)
                     textSize = 14f
                 })
-                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val actions = LinearLayout(this@MainActivity).apply { orientation = LinearLayout.HORIZONTAL }
                 actions.addView(Button(this@MainActivity).apply {
                     text = "Destinazione"; isAllCaps = false
                     setOnClickListener {
@@ -4952,19 +4952,19 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(actions)
                 panel.addView(row)
-                panel.addView(View(this).apply { setBackgroundColor(0x33808080) },
+                panel.addView(View(this@MainActivity).apply { setBackgroundColor(0x33808080) },
                     LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
             }
         }
         val homeName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("home_name", null)
         if (!homeName.isNullOrBlank()) {
-            panel.addView(Button(this).apply {
+            panel.addView(Button(this@MainActivity).apply {
                 text = "Gestisci / elimina Casa: $homeName"
                 isAllCaps = false
                 setOnClickListener { dialog.dismiss(); showHomeMarkerActions() }
             })
         }
-        dialog.setView(android.widget.ScrollView(this).apply { addView(panel) })
+        dialog.setView(android.widget.ScrollView(this@MainActivity).apply { addView(panel) })
         dialog.show()
     }
 
@@ -4987,16 +4987,16 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
             .setTitle("Gestisci luogo: " + poi.first)
             .setNegativeButton("Indietro") { _, _ -> showSavedPois() }
             .create()
-        val panel = LinearLayout(this).apply {
+        val panel = LinearLayout(this@MainActivity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
-        panel.addView(TextView(this).apply {
+        panel.addView(TextView(this@MainActivity).apply {
             text = "Coordinate: ${String.format(Locale.US, "%.6f", poi.second)}, ${String.format(Locale.US, "%.6f", poi.third)}"
             textSize = 14f
         })
         fun action(label: String, click: () -> Unit) {
-            panel.addView(Button(this).apply {
+            panel.addView(Button(this@MainActivity).apply {
                 text = label; isAllCaps = false
                 setOnClickListener { dialog.dismiss(); click() }
             }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
