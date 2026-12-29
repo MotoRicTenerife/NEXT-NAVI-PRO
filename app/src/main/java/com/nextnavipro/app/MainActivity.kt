@@ -2080,27 +2080,78 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
 
     private fun showInterruptedRecordingFiles() {
         val files = interruptedRecordingFiles()
-        if (files.isEmpty()) {
-            AlertDialog.Builder(this)
-                .setTitle("File temporanei e checkpoint")
-                .setMessage("Nessun file temporaneo o checkpoint di registrazione presente. Non ci sono residui da pulire.")
-                .setPositiveButton("OK", null)
-                .show()
-            return
-        }
         val active = recordingGpx || gpsDiagnosticRecording
-        val rows = files.map { file ->
-            val modified = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
-                .format(java.util.Date(file.lastModified()))
-            "${file.name} • ${formatStorageSize(file.length())} • $modified"
-        }.toTypedArray()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Temporanei / checkpoint • ${files.size}")
-            .setMessage(if (active) "Registrazione attiva: i file in uso sono protetti e non possono essere eliminati." else
-                "Seleziona un file per recuperarlo, quando possibile, oppure eliminarlo con conferma.")
-            .setItems(rows) { _, which -> showInterruptedRecordingFileActions(files[which]) }
             .setNegativeButton("Chiudi", null)
-            .show()
+            .create()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        panel.addView(TextView(this).apply {
+            text = if (active) "Registrazione attiva: i file in uso sono protetti. Ferma e salva la registrazione prima di intervenire." else
+                "Seleziona un file. Per ogni elemento trovi azioni esplicite: recupera (se disponibile) oppure elimina con conferma."
+            textSize = 14f
+            setPadding(0, 0, 0, dp(10))
+        })
+        if (files.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "Nessun file temporaneo o checkpoint presente."
+                textSize = 15f
+                setPadding(0, dp(12), 0, dp(12))
+            })
+        } else {
+            files.forEach { file ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(6), 0, dp(8))
+                }
+                val modified = java.text.SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault())
+                    .format(java.util.Date(file.lastModified()))
+                row.addView(TextView(this).apply {
+                    text = "${file.name}\n${formatStorageSize(file.length())} • ${modified}"
+                    textSize = 13f
+                })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val isCheckpoint = file.name in setOf(
+                    "gpx_recording_in_progress.gpx",
+                    "gps_trace_in_progress.csv",
+                    "arrow_trace_in_progress.csv"
+                )
+                if (isCheckpoint) {
+                    actions.addView(Button(this@MainActivity).apply {
+                        text = "Recupera"
+                        isAllCaps = false
+                        isEnabled = !active
+                        setOnClickListener {
+                            recoverInterruptedPairedRecording()
+                            Toast.makeText(this@MainActivity,
+                                if (!file.exists()) "Checkpoint recuperato: controlla l'archivio GPX / CSV." else "Recupero non riuscito: il checkpoint è stato conservato.",
+                                Toast.LENGTH_LONG).show()
+                            dialog.dismiss()
+                            showInterruptedRecordingFiles()
+                        }
+                    }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                }
+                actions.addView(Button(this@MainActivity).apply {
+                    text = "Elimina…"
+                    isAllCaps = false
+                    isEnabled = !active
+                    setOnClickListener {
+                        dialog.dismiss()
+                        confirmDeleteTemporaryRecordingFile(file)
+                    }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(actions)
+                panel.addView(row)
+                panel.addView(View(this).apply { setBackgroundColor(0x33808080) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+            }
+        }
+        val scroll = android.widget.ScrollView(this).apply { addView(panel) }
+        dialog.setView(scroll)
+        dialog.show()
     }
 
     private fun showInterruptedRecordingFileActions(file: File) {
@@ -4847,28 +4898,39 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
     private fun showSavedPois() {
         val saved = readSavedPois()
         val bytes = savedPoisStorageBytes()
-        if (saved.isEmpty()) {
-            AlertDialog.Builder(this).setTitle("GESTIONE LUOGHI")
-                .setMessage("Non hai ancora salvato luoghi di interesse.\nQuando ne salvi uno dalla mappa, lo troverai qui.\nMemoria usata: 0 KB")
-                .setPositiveButton("OK", null).show()
-            return
-        }
-        val labels = saved.map { it.first }.toTypedArray()
-        val kb = String.format(Locale.getDefault(), "%.2f", bytes / 1024.0)
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("GESTIONE LUOGHI • ${saved.size}")
-            .setMessage("Memoria dati: $kb KB.\nTocca un luogo per usarlo come destinazione, modificarlo oppure eliminarlo.")
-            .setItems(labels) { _, which -> showSavedPoiActions(saved[which]) }
             .setNegativeButton("Chiudi", null)
-            .show()
-    }
-
-    private fun showSavedPoiActions(poi: Triple<String, Double, Double>) {
-        AlertDialog.Builder(this).setTitle("Gestisci luogo: " + poi.first)
-            .setMessage("Coordinate: ${String.format(Locale.US, "%.6f", poi.second)}, ${String.format(Locale.US, "%.6f", poi.third)}")
-            .setItems(arrayOf("Usa come destinazione", "Modifica luogo", "Elimina luogo")) { _, which ->
-                when (which) {
-                    0 -> {
+            .create()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        panel.addView(TextView(this).apply {
+            text = "Memoria dati: ${String.format(Locale.getDefault(), "%.2f", bytes / 1024.0)} KB. Tocca MODIFICA o ELIMINA accanto al luogo. Le bandierine Casa e dei luoghi salvati sono gestibili anche dalla mappa."
+            textSize = 14f
+            setPadding(0, 0, 0, dp(10))
+        })
+        if (saved.isEmpty()) {
+            panel.addView(TextView(this).apply {
+                text = "Non hai ancora salvato luoghi di interesse. Quando ne salvi uno dalla mappa, lo troverai qui."
+                textSize = 15f
+            })
+        } else {
+            saved.forEach { poi ->
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(0, dp(6), 0, dp(6))
+                }
+                row.addView(TextView(this).apply {
+                    text = poi.first + "\n" + String.format(Locale.US, "%.6f, %.6f", poi.second, poi.third)
+                    textSize = 14f
+                })
+                val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                actions.addView(Button(this@MainActivity).apply {
+                    text = "Destinazione"; isAllCaps = false
+                    setOnClickListener {
+                        dialog.dismiss()
                         destination = PlaceResult(poi.first, NavPoint(poi.second, poi.third), "Luogo salvato")
                         refreshDestinationMarker()
                         destinationInput.setText(poi.first)
@@ -4876,18 +4938,81 @@ class MainActivity : Activity(), LocationListener, SensorEventListener {
                         exitMapFullScreen()
                         calculateSelectedRoute()
                     }
-                    1 -> editSavedPoi(poi)
-                    2 -> AlertDialog.Builder(this).setTitle("Eliminare il luogo?")
-                        .setMessage("«${poi.first}» verrà rimosso dai luoghi salvati.")
-                        .setNegativeButton(appText("Annulla"), null)
-                        .setPositiveButton("Elimina") { _, _ ->
-                            val removed = getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("poi_" + poi.first).commit()
-                            refreshSavedPoiMarkers()
-                            Toast.makeText(this, if (removed) "Luogo eliminato." else "Impossibile eliminare il luogo.", Toast.LENGTH_LONG).show()
-                            showSavedPois()
-                        }.show()
-                }
-            }.setNegativeButton("Indietro") { _, _ -> showSavedPois() }.show()
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                actions.addView(Button(this@MainActivity).apply {
+                    text = "Modifica"; isAllCaps = false
+                    setOnClickListener { dialog.dismiss(); editSavedPoi(poi) }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                actions.addView(Button(this@MainActivity).apply {
+                    text = "Elimina"; isAllCaps = false
+                    setOnClickListener {
+                        dialog.dismiss()
+                        confirmDeleteSavedPoi(poi)
+                    }
+                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                row.addView(actions)
+                panel.addView(row)
+                panel.addView(View(this).apply { setBackgroundColor(0x33808080) },
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)))
+            }
+        }
+        val homeName = getSharedPreferences(PREFS, MODE_PRIVATE).getString("home_name", null)
+        if (!homeName.isNullOrBlank()) {
+            panel.addView(Button(this).apply {
+                text = "Gestisci / elimina Casa: $homeName"
+                isAllCaps = false
+                setOnClickListener { dialog.dismiss(); showHomeMarkerActions() }
+            })
+        }
+        dialog.setView(android.widget.ScrollView(this).apply { addView(panel) })
+        dialog.show()
+    }
+
+    private fun confirmDeleteSavedPoi(poi: Triple<String, Double, Double>) {
+        AlertDialog.Builder(this)
+            .setTitle("Eliminare il luogo?")
+            .setMessage("«${poi.first}» e la relativa bandierina verranno rimossi dalla mappa. L'operazione non elimina altri luoghi.")
+            .setNegativeButton(appText("Annulla"), null)
+            .setPositiveButton("Elimina") { _, _ ->
+                val removed = getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .edit().remove("poi_" + poi.first).commit()
+                refreshSavedPoiMarkers()
+                Toast.makeText(this, if (removed) "Luogo e bandierina eliminati." else "Impossibile eliminare il luogo.", Toast.LENGTH_LONG).show()
+                showSavedPois()
+            }.show()
+    }
+
+    private fun showSavedPoiActions(poi: Triple<String, Double, Double>) {
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Gestisci luogo: " + poi.first)
+            .setNegativeButton("Indietro") { _, _ -> showSavedPois() }
+            .create()
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        panel.addView(TextView(this).apply {
+            text = "Coordinate: ${String.format(Locale.US, "%.6f", poi.second)}, ${String.format(Locale.US, "%.6f", poi.third)}"
+            textSize = 14f
+        })
+        fun action(label: String, click: () -> Unit) {
+            panel.addView(Button(this).apply {
+                text = label; isAllCaps = false
+                setOnClickListener { dialog.dismiss(); click() }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        }
+        action("Usa come destinazione") {
+            destination = PlaceResult(poi.first, NavPoint(poi.second, poi.third), "Luogo salvato")
+            refreshDestinationMarker()
+            destinationInput.setText(poi.first)
+            routeText.text = "DESTINAZIONE: " + poi.first + "\nPremi AVVIA NAVIGAZIONE"
+            exitMapFullScreen()
+            calculateSelectedRoute()
+        }
+        action("Modifica luogo") { editSavedPoi(poi) }
+        action("ELIMINA LUOGO E BANDIERINA") { confirmDeleteSavedPoi(poi) }
+        dialog.setView(panel)
+        dialog.show()
     }
 
     private fun editSavedPoi(poi: Triple<String, Double, Double>) {
